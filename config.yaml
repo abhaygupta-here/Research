@@ -1,0 +1,101 @@
+# Unified Configuration for Deepfake Detection, Preprocessing, EDA, and Robustness
+dataset:
+  name: Forensic_Benchmark_Dataset
+  source: folder
+  data_dir: C:/Users/thisa/Music/FFHQ-FaceFusion-10k
+  image_size: 224
+  batch_size: 16
+  num_workers: 0
+  seed: 42
+  split_ratios: [0.70, 0.15, 0.15]
+  train_split: 0.70
+  val_split: 0.15
+  test_split: 0.15
+  fake_generator: FaceFusion
+  demo_samples_per_class: 200
+  normalize_mean: [0.485, 0.456, 0.406]
+  normalize_std: [0.229, 0.224, 0.225]
+
+integrity:
+  enable_md5_dedup: true
+  enable_phash_filter: true
+  phash_hash_size: 8
+  phash_highfreq_factor: 4
+  hamming_distance_threshold: 4
+
+preprocessing:
+  interpolation: bicubic
+  antialias: true
+  horizontal_flip_prob: 0.5
+  color_jitter:
+    brightness: 0.1
+    contrast: 0.1
+    saturation: 0.1
+    hue: 0.05
+  random_affine:
+    degrees: 10
+    translate: [0.05, 0.05]
+
+frequency:
+  wavelet_type: haar
+  wavelet_levels: 1
+  fft_hf_cutoff_radius: 0.35
+  radial_entropy_bins: 10
+  compute_spectral_energy: true
+
+srm:
+  enabled: true
+  filter_types:
+    - 1st_order
+    - 2nd_order
+    - square_3x3
+    - edge_5x5
+    - KV
+  truncate_threshold: 3.0
+
+model:
+  name: DDCAR_Net
+  spatial_backbone: resnet34
+  embed_dim: 512
+  num_attention_heads: 8
+  dropout: 0.2
+  pretrained: false
+  input_normalized: true
+  use_spatial: true
+  use_wavelet: true
+  use_cross_attention: true
+  use_quality_gate: true
+
+training:
+  epochs: 15
+  learning_rate: 0.0001
+  weight_decay: 0.00001
+  min_lr: 0.000001
+  label_smoothing: 0.05
+  early_stopping_patience: 5
+  gradient_clip_norm: 1.0
+
+experiment:
+  device: auto
+  checkpoint_dir: checkpoints
+  output_dir: results
+  log_dir: logs
+
+evaluation:
+  threshold: 0.5
+
+robustness:
+  jpeg_qualities: [95, 75, 50, 25]
+  blur_sigmas: [0.5, 1.0, 1.5, 2.0]
+  noise_sigmas: [0.02, 0.05, 0.1, 0.15]
+  crop_ratios: [0.9, 0.8, 0.7, 0.5]
+  downsample_scales: [0.75, 0.5, 0.25]
+  sharpen_strengths: [0.5, 1.0, 1.5, 2.0]
+  contrast_factors: [0.7, 0.85, 1.15, 1.3]
+
+eda:
+  output_dir: reports
+  figure_dpi: 300
+  palette: deep
+  sample_size_for_eda: 150
+  generate_markdown_report: true
