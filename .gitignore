@@ -1,9 +1,13 @@
 __pycache__/
+.env.local
 *.py[cod]
 .venv/
 venv/
-checkpoints/
+checkpoints/*
+!checkpoints/ddcar_net_int8.onnx
+!checkpoints/ddcar_net_int8.json
 results/
 logs/
 data/images/
 .test_artifacts/
+.hf_stage/

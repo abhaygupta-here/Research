@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f4ed">
+<title>Image Forensics Studio · DDCAR-Net</title>
+<style>
+:root{--ink:#202f2c;--muted:#495c51;--accent:#95432c;--mono:Consolas,monospace;--serif:Georgia,serif}
+
+*{box-sizing:border-box}
+body{margin:0;background:#f6f3ec;color:#202f2c;font:16px/1.55 "DM Sans","Segoe UI",sans-serif}
+header,main{max-width:1050px;margin:auto;padding:22px clamp(18px,4vw,48px)}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #c8cdc3;gap:10px}
+header strong{font-size:22px}
+header span{color:#345849}
+h1,h2{font-family:"Instrument Serif",Georgia,serif;font-weight:500;letter-spacing:-.045em;line-height:1.1}
+h1{font-size:clamp(42px,7vw,76px);margin:.22em 0}
+h1 em{color:#9f462d}
+.name{color:#52655c;margin-top:24px}
+.workspace{margin-top:30px;display:grid;grid-template-columns:1.15fr 1fr;border:1px solid #bfcbc1;background:#fffdf9}
+section{padding:clamp(18px,3vw,32px);min-width:0}
+h2{font-size:29px;margin:0 0 18px}
+.report{background:#e7eee6}
+.drop{display:grid;position:relative;place-items:center;background:#244639;color:white;min-height:180px;border-radius:5px;overflow:hidden;text-align:center;padding:16px}
+.drop:focus-within{outline:3px solid #b05939;outline-offset:3px}
+input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+img{max-width:100%;max-height:240px}
+.help,small{font-size:14px;color:#495c51}
+.help{overflow-wrap:anywhere}
+button{background:#95432c;color:white;border:0;border-radius:5px;padding:12px 18px;font:600 16px "Segoe UI",sans-serif;cursor:pointer}
+button:disabled{background:#d6dbd0;color:#515c51;cursor:default}
+
+[hidden]{display:none!important}
+.drop.dragging,.drop:hover{background:#325a4b}
+.file-info,.actions,.score-heading,.scale-labels{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.file-info{margin:14px 0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.clear{background:transparent;color:var(--ink);text-decoration:underline}
+.score-heading,.scale-labels{justify-content:space-between}
+.scale-labels{font-size:14px}
+.readout p{margin:6px 0}
+.readout { border-block: 1px solid #bcc5b6; padding: 1.2rem 0; }
+.field { font: .7rem/1.3 var(--mono); letter-spacing: .095em; text-transform: uppercase; color: var(--muted); }
+.verdict { font: 500 clamp(1.6rem, 2.7vw, 2.3rem)/1.14 var(--serif); letter-spacing: -.04em; margin: .55rem 0 .25rem; overflow-wrap: anywhere; }
+.verdict.fake, .error { color: var(--accent); }
+.verdict.real { color: #225d40; }
+.status { color: var(--muted); font-size: .89rem; }
+.status.error { color: var(--accent); }
+.score-block { padding-top: 1.15rem; }
+.score-heading, .scale-labels { justify-content: space-between; gap: .5rem; }
+.score { font: 600 1.1rem var(--mono); }
+.scale { position: relative; height: 15px; margin: .85rem 0 .4rem; background: repeating-linear-gradient(to right,#aeb8a9 0 1px,transparent 1px 5%); border-bottom: 1px solid #aeb8a9; }
+.marker { position: absolute; left: var(--position); top: -3px; height: 19px; width: 3px; background: var(--accent); transform: translateX(-50%); }
+.marker::before { content: ""; position: absolute; top: -3px; left: -3px; border-top: 5px solid var(--accent); border-inline: 4.5px solid transparent; }
+.scale-labels { color: var(--muted); }
+.threshold { font-size: .85rem; margin-top: .9rem; color: var(--muted); }
+[hidden] { display: none !important; }
+
+@media(max-width:680px){.workspace{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header><strong>DDCAR-Net</strong><span>Local detector</span></header>
+<main>
+  <p class="name">Dual-Domain Cross-Attention Residual Network</p>
+  <h1>Local <em>image review</em></h1>
+  <p>Check an image for signs of manipulation using your trained DDCAR-Net model.</p>
+  <div class="workspace">
+    <section class="panel" aria-labelledby="input-title">
+      <div class="panel-heading"><h2 id="input-title">Choose an image</h2></div>
+      <form>
+        <label class="drop">
+          <span class="prompt">Browse images</span>
+          <img class="preview" alt="Selected image preview" hidden>
+          <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose or replace image" aria-describedby="file-details">
+        </label>
+        <div class="file-info" id="file-details"><span id="filename">JPEG, PNG or WebP</span><span id="filesize">Up to 10 MB</span></div>
+        <div class="actions">
+          <button class="primary" type="submit" disabled>Analyze image</button>
+          <button class="clear" type="button" hidden>Clear image</button>
+        </div>
+        <p class="help">Your image stays on this device during analysis.</p>
+      </form>
+    </section>
+    <section class="panel report" aria-labelledby="report-title">
+      <div class="panel-heading"><h2 id="report-title">Visual assessment</h2></div>
+      <div class="readout" role="status" aria-live="polite" aria-atomic="true">
+        <p class="field">Model prediction</p>
+        <p class="verdict">Awaiting image</p>
+        <p class="status">Choose an image to begin.</p>
+      </div>
+      <div class="score-block">
+        <div class="score-heading"><span class="field">Fake score</span><strong class="score" aria-label="No score yet">—</strong></div>
+        <div class="scale" aria-hidden="true"><span class="marker" hidden></span></div>
+        <div class="scale-labels"><span>0% · Real</span><span>100% · Fake</span></div>
+        <p class="threshold" hidden></p>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+const form = document.querySelector('form');
+const input = form.querySelector('input');
+const drop = form.querySelector('.drop');
+const prompt = drop.querySelector('.prompt');
+const preview = drop.querySelector('.preview');
+const filename = document.querySelector('#filename');
+const filesize = document.querySelector('#filesize');
+const analyze = form.querySelector('.primary');
+const clear = form.querySelector('.clear');
+const verdict = document.querySelector('.verdict');
+const statusText = document.querySelector('.status');
+const score = document.querySelector('.score');
+const marker = document.querySelector('.marker');
+const threshold = document.querySelector('.threshold');
+const formats = ['image/jpeg', 'image/png', 'image/webp'];
+let selected = null;
+let previewUrl = null;
+let busy = false;
+
+function setReport(title, message, state = '') {
+  verdict.textContent = title;
+  verdict.className = 'verdict ' + state;
+  statusText.textContent = message;
+  statusText.classList.toggle('error', state === 'error');
+}
+
+function clearScore() {
+  marker.hidden = threshold.hidden = true;
+  score.textContent = '—';
+  score.setAttribute('aria-label', 'No score yet');
+}
+
+function updateControls() {
+  input.disabled = busy;
+  analyze.disabled = busy || !selected;
+  clear.hidden = !selected;
+  clear.disabled = busy;
+  drop.setAttribute('aria-busy', String(busy));
+}
+
+function selectImage(file) {
+  if (busy) return;
+  input.value = '';
+  selected = null;
+  preview.removeAttribute('src');
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+  preview.hidden = true;
+  prompt.hidden = false;
+  filename.textContent = 'JPEG, PNG or WebP';
+  filesize.textContent = 'Up to 10 MB';
+  clearScore();
+  if (!file) {
+    setReport('Awaiting image', 'Choose an image to begin.');
+  } else if (!file.size || file.size > 10 * 1024 * 1024) {
+    setReport('Check your file', 'Choose a nonempty image up to 10 MB.', 'error');
+  } else if (!formats.includes(file.type)) {
+    setReport('Check your file', 'Choose a JPEG, PNG or WebP image.', 'error');
+  } else {
+    selected = file;
+    previewUrl = URL.createObjectURL(file);
+    preview.src = previewUrl;
+    preview.hidden = false;
+    prompt.hidden = true;
+    filename.textContent = file.name;
+    filesize.textContent = file.size < 1024 * 1024 ? Math.ceil(file.size / 1024) + ' KB' : (file.size / (1024 * 1024)).toFixed(1) + ' MB';
+    setReport('Ready to analyze', 'Select Analyze image to run DDCAR-Net.');
+  }
+  updateControls();
+}
+
+preview.addEventListener('error', () => {
+  if (!selected || busy || preview.currentSrc !== previewUrl) return;
+  selectImage(null);
+  setReport('Check your file', 'The preview could not open this image.', 'error');
+});
+input.addEventListener('change', () => {
+  if (input.files.length) selectImage(input.files[0]);
+});
+clear.addEventListener('click', () => { selectImage(null); input.focus(); });
+drop.addEventListener('dragover', event => {
+  event.preventDefault();
+  if (!busy) drop.classList.add('dragging');
+});
+drop.addEventListener('dragleave', () => drop.classList.remove('dragging'));
+drop.addEventListener('drop', event => {
+  event.preventDefault();
+  drop.classList.remove('dragging');
+  if (event.dataTransfer.files.length) selectImage(event.dataTransfer.files[0]);
+});
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!selected || busy) return;
+  busy = true;
+  updateControls();
+  clearScore();
+  setReport('Analyzing image…', 'Running DDCAR-Net on this device.');
+  try {
+    const response = await fetch('/predict', { method: 'POST', body: selected });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'The analysis failed. Try again.');
+    if (!['fake', 'real'].includes(data.prediction) || !Number.isFinite(data.probability_fake) || !Number.isFinite(data.threshold)) {
+      throw new Error('The detector returned an incomplete result. Try again.');
+    }
+    const percent = data.probability_fake * 100;
+    setReport(data.prediction === 'fake' ? 'Likely manipulated' : 'Likely real', 'This score is one clue when assessing authenticity.', data.prediction);
+    score.removeAttribute('aria-label');
+    score.textContent = percent.toFixed(1) + '%';
+    marker.style.setProperty('--position', percent + '%');
+    marker.hidden = false;
+    threshold.textContent = 'Decision threshold: ' + (data.threshold * 100).toFixed(1) + '%';
+    threshold.hidden = false;
+  } catch (error) {
+    setReport('Analysis unavailable', error instanceof TypeError ? 'Could not reach the local detector. Try again.' : error.message, 'error');
+  } finally {
+    busy = false;
+    updateControls();
+  }
+});
+</script>
+</body>
+</html>

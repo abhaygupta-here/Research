@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: ddcar-deepfake-detector
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-render.txt
+    startCommand: python web_app.py --onnx checkpoints/ddcar_net_int8.onnx --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
